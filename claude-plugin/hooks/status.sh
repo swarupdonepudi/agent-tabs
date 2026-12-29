@@ -39,7 +39,7 @@ safe() {
 sid=$(field session_id)
 safe "$sid" || exit 0
 dir="${AGENT_TABS_HOME:-$HOME/.agent-tabs}/status"
-memo="$dir/$sid"          # the session's last state: 3, 4, 0, 2 or bg
+memo="$dir/$sid"          # the session's last state: 3, 4, 0, 2 or bg (beside it: .tty, .agents/, .prompted, .mode)
 agents="$dir/$sid.agents" # one file per running subagent
 ttyfile="$dir/$sid.tty"   # the session's terminal, found once
 mkdir -p "$dir" 2>/dev/null || exit 0
@@ -60,6 +60,14 @@ state=""
 if [ "$event" = "UserPromptSubmit" ] &&
   ! printf '%s' "$input" | grep -Eq '"prompt"[[:space:]]*:[[:space:]]*"<(cross-session-message|task-notification)'; then
   date +%s >"$dir/$sid.prompted" 2>/dev/null
+fi
+
+# The session's permission mode ("plan" while it drafts a plan): every event
+# carries it, so a board can tell planning from building within one event of
+# a switch. Written only when it changes.
+mode=$(field permission_mode)
+if safe "$mode" && [ "$mode" != "$(cat "$dir/$sid.mode" 2>/dev/null)" ]; then
+  printf '%s' "$mode" >"$dir/$sid.mode" 2>/dev/null
 fi
 
 case "$event" in
@@ -120,7 +128,7 @@ if [ -z "$tty" ] || [ -n "${AGENT_TABS_TTY+set}" ]; then
 fi
 
 if [ "$event" = "SessionEnd" ]; then
-  rm -rf "$memo" "$agents" "$ttyfile" "$dir/$sid.prompted"
+  rm -rf "$memo" "$agents" "$ttyfile" "$dir/$sid.prompted" "$dir/$sid.mode"
 else
   printf '%s' "$state" >"$memo" 2>/dev/null
 fi

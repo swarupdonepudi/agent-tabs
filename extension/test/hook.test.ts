@@ -212,3 +212,21 @@ test("the hook records when the person last wrote, and ignores another session's
     done();
   }
 });
+
+test("the hook records the session's permission mode, rewriting it only on a change", () => {
+  const { home, send, done } = fakeTab("sess-m");
+  const mode = path.join(home, "status", "sess-m.mode");
+  try {
+    send("UserPromptSubmit", { prompt: "plan it", permission_mode: "plan" });
+    assert.equal(fs.readFileSync(mode, "utf8"), "plan");
+    const first = fs.statSync(mode).mtimeMs;
+    send("PostToolUse", { tool_name: "Read", permission_mode: "plan" });
+    assert.equal(fs.statSync(mode).mtimeMs, first);
+    send("PostToolUse", { tool_name: "Edit", permission_mode: "bypassPermissions" });
+    assert.equal(fs.readFileSync(mode, "utf8"), "bypassPermissions");
+    send("SessionEnd");
+    assert.equal(fs.existsSync(mode), false);
+  } finally {
+    done();
+  }
+});
