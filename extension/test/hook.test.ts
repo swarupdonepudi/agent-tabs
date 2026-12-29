@@ -213,6 +213,24 @@ test("the hook records when the person last wrote, and ignores another session's
   }
 });
 
+test("answering a plan or a question counts as the person writing, and no other tool does", () => {
+  const { home, send, done } = fakeTab("sess-a");
+  const prompted = path.join(home, "status", "sess-a.prompted");
+  try {
+    send("PostToolUse", { tool_name: "Bash" });
+    send("PostToolUseFailure", { tool_name: "Edit" });
+    assert.equal(fs.existsSync(prompted), false);
+    for (const [event, tool] of [["PostToolUse", "ExitPlanMode"], ["PostToolUseFailure", "ExitPlanMode"], ["PostToolUse", "AskUserQuestion"], ["PostToolUseFailure", "AskUserQuestion"]]) {
+      fs.rmSync(prompted, { force: true });
+      send(event, { tool_name: tool });
+      const at = Number(fs.readFileSync(prompted, "utf8").trim());
+      assert.ok(Math.abs(at - Date.now() / 1000) < 5, `${event} ${tool} recorded ${at}`);
+    }
+  } finally {
+    done();
+  }
+});
+
 test("the hook records the session's permission mode, rewriting it only on a change", () => {
   const { home, send, done } = fakeTab("sess-m");
   const mode = path.join(home, "status", "sess-m.mode");

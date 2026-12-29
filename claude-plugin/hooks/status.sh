@@ -61,6 +61,15 @@ if [ "$event" = "UserPromptSubmit" ] &&
   ! printf '%s' "$input" | grep -Eq '"prompt"[[:space:]]*:[[:space:]]*"<(cross-session-message|task-notification)'; then
   date +%s >"$dir/$sid.prompted" 2>/dev/null
 fi
+# A plan approved or turned down, or a question answered, is the person
+# speaking too: those two tools return only once the person has answered them.
+case "$event" in
+  PostToolUse | PostToolUseFailure)
+    case "$(field tool_name)" in
+      ExitPlanMode | AskUserQuestion) date +%s >"$dir/$sid.prompted" 2>/dev/null ;;
+    esac
+    ;;
+esac
 
 # The session's permission mode ("plan" while it drafts a plan): every event
 # carries it, so a board can tell planning from building within one event of
