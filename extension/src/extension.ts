@@ -5,7 +5,7 @@ import * as os from "os";
 import * as vscode from "vscode";
 import { agentExecutables, getAdapter, type AgentAdapter } from "./agents";
 import { colorFor, folderChoices, rememberRecent, resolveFolder, tildify, wantedFolder } from "./folders";
-import { deleteSession, readSession } from "./registry";
+import { deleteSession, readSession, SAFE_ID, tabForSession } from "./registry";
 import { CLIPBOARD_FILES_JXA, filePaste, isAgentCommandLine } from "./paste";
 import { planRestore } from "./restore";
 import { claudeTitleState, clearSpinner, IDLE_CLEAR_MS, recordedState, shouldClear } from "./status";
@@ -301,6 +301,32 @@ export function activate(context: vscode.ExtensionContext): void {
       if (folder) await newTab("start", folder);
     }),
     vscode.commands.registerCommand("agentTabs.restore", restore),
+    // vscode://swarupdonepudi.agent-tabs/open?session=<id> focuses the tab running that conversation.
+    // The founder's sessions board links each session this way; any script can.
+    vscode.window.registerUriHandler({
+      handleUri(uri) {
+        if (uri.path !== "/open") return;
+        const sessionId = new URLSearchParams(uri.query).get("session") ?? "";
+        if (!SAFE_ID.test(sessionId)) {
+          log.warn(`Ignored a link with an unusable session id: ${uri.query}`);
+          return;
+        }
+        const byId = new Map<string, vscode.Terminal>();
+        for (const t of vscode.window.terminals) {
+          const id = tabIdOf(t);
+          if (id) byId.set(id, t);
+        }
+        const tabId = tabForSession(sessionId, byId.keys());
+        const term = tabId ? byId.get(tabId) : undefined;
+        if (!term || !tabId) {
+          log.info(`No tab runs session ${sessionId}`);
+          void vscode.window.showInformationMessage("No tab runs that session now. It may have ended or been closed.");
+          return;
+        }
+        term.show(false);
+        log.info(`Focused tab ${tabId} for session ${sessionId}`);
+      },
+    }),
     vscode.commands.registerCommand("agentTabs.forgetAll", async () => {
       for (const t of store.list()) deleteSession(t.id);
       await store.clear();

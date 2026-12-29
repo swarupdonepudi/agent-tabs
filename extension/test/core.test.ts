@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { test } from "node:test";
 import { claude } from "../src/agents/claude";
 import { colorFor, folderChoices, FOLDER_COLORS, MAX_RECENTS, rememberRecent, resolveFolder, tildify, wantedFolder } from "../src/folders";
-import { deleteSession, readSession, sessionsDir } from "../src/registry";
+import { deleteSession, readSession, sessionsDir, tabForSession } from "../src/registry";
 import { escapePath, filePaste, isAgentCommandLine } from "../src/paste";
 import { planRestore } from "../src/restore";
 import { claudeTitleState, clearSpinner, IDLE_CLEAR_MS, recordedState, shouldClear } from "../src/status";
@@ -116,6 +116,27 @@ test("registry reads what the hook writes and rejects unsafe ids", () => {
     assert.equal(readSession("nope", env), undefined);
     deleteSession("t1", env);
     assert.equal(readSession("t1", env), undefined);
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("a link's session finds the tab running it, and nothing else", () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "agent-tabs-"));
+  const env = { AGENT_TABS_HOME: home };
+  try {
+    fs.mkdirSync(sessionsDir(env), { recursive: true });
+    const write = (id: string, body: string) => fs.writeFileSync(path.join(sessionsDir(env), `${id}.json`), body);
+    write("t1", '{"tabId":"t1","agent":"claude","sessionId":"abc-1","cwd":"/x"}');
+    write("t2", '{"tabId":"t2","agent":"claude","sessionId":null,"cwd":"/x"}');
+    write("t3", '{"tabId":"t3","agent":"claude","sessionId":"abc-3","cwd":"/x"}');
+    assert.equal(tabForSession("abc-3", ["t1", "t2", "t3"], env), "t3");
+    // The tab must be one of this window's own.
+    assert.equal(tabForSession("abc-3", ["t1", "t2"], env), undefined);
+    // A session nobody runs, and a tab whose agent exited.
+    assert.equal(tabForSession("gone-9", ["t1", "t2", "t3"], env), undefined);
+    // An id that could name another file is refused before any read.
+    assert.equal(tabForSession("../t1", ["t1"], env), undefined);
   } finally {
     fs.rmSync(home, { recursive: true, force: true });
   }

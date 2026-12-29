@@ -13,7 +13,8 @@ export interface SessionInfo {
   updatedAt?: string;
 }
 
-const SAFE_ID = /^[A-Za-z0-9-]+$/;
+/** Tab and session ids are UUIDs; anything else never names a file or reaches a command. */
+export const SAFE_ID = /^[A-Za-z0-9-]+$/;
 
 export function sessionsDir(env: NodeJS.ProcessEnv = process.env): string {
   const home = env.AGENT_TABS_HOME || path.join(os.homedir(), ".agent-tabs");
@@ -41,6 +42,16 @@ export function readSession(tabId: string, env?: NodeJS.ProcessEnv): SessionInfo
   } catch {
     return undefined;
   }
+}
+
+/**
+ * The tab whose registry file holds this conversation, among the tabs given (one window's own),
+ * or undefined when none does: the session ended, its tab closed, or it runs in another window.
+ */
+export function tabForSession(sessionId: string, tabIds: Iterable<string>, env?: NodeJS.ProcessEnv): string | undefined {
+  if (!SAFE_ID.test(sessionId)) return undefined;
+  for (const id of tabIds) if (readSession(id, env)?.sessionId === sessionId) return id;
+  return undefined;
 }
 
 export function deleteSession(tabId: string, env?: NodeJS.ProcessEnv): void {

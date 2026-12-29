@@ -44,6 +44,10 @@ Copy any number of image files in Finder and press ⌘V in an agent tab: each on
 
 VS Code's terminal pastes only the clipboard's text, and Finder's text for copied files is just their names, so on its own VS Code pastes names the agent can't find, or the path of the first file only. On macOS, Agent Tabs' ⌘V reads the copied files' full paths and pastes them all, spaces and quotes escaped. In a tab running an agent, they arrive as a paste, which is what makes the agent attach them; in a plain shell they're typed, ready for a command.
 
+### Jump to a tab from a link
+
+`vscode://swarupdonepudi.agent-tabs/open?session=<session id>` brings VS Code forward on the tab running that conversation, with the cursor in it. The session id is the agent's own (Claude Code's is in `~/.claude/sessions/<pid>.json`, and in each tab's record in `~/.agent-tabs/sessions/`). Open it from a script with `open '<link>'`, or from any dashboard that lists your sessions. When no tab in that window runs the session (it ended, or its tab was closed), VS Code says so and opens nothing. The first link from another app may make VS Code ask whether Agent Tabs may open it.
+
 ### Why tabs don't show the folder name
 
 Every tab starts in the default folder unless you pick another, so VS Code's folder name after each title repeated the same word on every row. Agent Tabs sets `terminal.integrated.tabs.description` to VS Code's own default without `${cwdFolder}`. To bring folder names back, add `${cwdFolder}` to that setting. VS Code can't show the name on just some tabs: the description is one template for every tab, so a tab in another folder is marked by its colour instead.

@@ -2,7 +2,7 @@
   "name": "agent-tabs",
   "displayName": "Agent Tabs",
   "description": "Your terminal coding agents survive a VS Code restart, and every tab shows whether its agent is working, needs you, or is done.",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "publisher": "swarupdonepudi",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -18,7 +18,7 @@
     "vscode": "^1.93.0"
   },
   "main": "./dist/extension.js",
-  "activationEvents": ["onStartupFinished"],
+  "activationEvents": ["onStartupFinished", "onUri"],
   "contributes": {
     "commands": [
       { "command": "agentTabs.newTab", "title": "New Agent Tab", "category": "Agent Tabs" },
