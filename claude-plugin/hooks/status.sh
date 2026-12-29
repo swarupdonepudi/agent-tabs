@@ -53,6 +53,15 @@ agents_running() {
 }
 
 state=""
+# When the person last wrote to this session, in epoch seconds: a board can
+# treat anything the session asked before then as answered. A message from
+# another session or a background task's notice also arrives as a prompt; it
+# is not the person, so it leaves the time alone.
+if [ "$event" = "UserPromptSubmit" ] &&
+  ! printf '%s' "$input" | grep -Eq '"prompt"[[:space:]]*:[[:space:]]*"<(cross-session-message|task-notification)'; then
+  date +%s >"$dir/$sid.prompted" 2>/dev/null
+fi
+
 case "$event" in
   UserPromptSubmit | PostToolUse) state=3 ;;
   PostToolUseFailure)
@@ -111,7 +120,7 @@ if [ -z "$tty" ] || [ -n "${AGENT_TABS_TTY+set}" ]; then
 fi
 
 if [ "$event" = "SessionEnd" ]; then
-  rm -rf "$memo" "$agents" "$ttyfile"
+  rm -rf "$memo" "$agents" "$ttyfile" "$dir/$sid.prompted"
 else
   printf '%s' "$state" >"$memo" 2>/dev/null
 fi

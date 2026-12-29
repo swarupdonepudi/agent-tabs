@@ -48,6 +48,14 @@ VS Code's terminal pastes only the clipboard's text, and Finder's text for copie
 
 `vscode://swarupdonepudi.agent-tabs/open?session=<session id>` brings VS Code forward on the tab running that conversation, with the cursor in it. The session id is the agent's own (Claude Code's is in `~/.claude/sessions/<pid>.json`, and in each tab's record in `~/.agent-tabs/sessions/`). Open it from a script with `open '<link>'`, or from any dashboard that lists your sessions. When no tab in that window runs the session (it ended, or its tab was closed), VS Code says so and opens nothing. The first link from another app may make VS Code ask whether Agent Tabs may open it.
 
+### Show your tabs somewhere else
+
+Agent Tabs keeps three plain files under `~/.agent-tabs/` that anything outside VS Code can read to show the same sessions, in the same order, with the same state:
+
+- `order.json`: the window's terminal tabs in the order the tabs list shows them, each with its Agent Tabs id (or `null` for a plain terminal) and its name without Claude's status glyph. Rewritten within a second of a tab opening, closing, moving or being renamed.
+- `sessions/<tab id>.json`: the conversation running in that tab.
+- `status/<session id>`: the tab icon's state (`3` working, `4` needs you, `0` done, `2` error, `bg` agents still running), and `status/<session id>.prompted`: when you last wrote to that conversation (epoch seconds; messages from other sessions don't count).
+
 ### Why tabs don't show the folder name
 
 Every tab starts in the default folder unless you pick another, so VS Code's folder name after each title repeated the same word on every row. Agent Tabs sets `terminal.integrated.tabs.description` to VS Code's own default without `${cwdFolder}`. To bring folder names back, add `${cwdFolder}` to that setting. VS Code can't show the name on just some tabs: the description is one template for every tab, so a tab in another folder is marked by its colour instead.

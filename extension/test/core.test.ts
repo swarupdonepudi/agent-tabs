@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { test } from "node:test";
 import { claude } from "../src/agents/claude";
 import { colorFor, folderChoices, FOLDER_COLORS, MAX_RECENTS, rememberRecent, resolveFolder, tildify, wantedFolder } from "../src/folders";
-import { deleteSession, readSession, sessionsDir, tabForSession } from "../src/registry";
+import { deleteSession, orderFile, orderSnapshot, readSession, sessionsDir, tabForSession, tabName, writeOrder } from "../src/registry";
 import { escapePath, filePaste, isAgentCommandLine } from "../src/paste";
 import { planRestore } from "../src/restore";
 import { claudeTitleState, clearSpinner, IDLE_CLEAR_MS, recordedState, shouldClear } from "../src/status";
@@ -256,6 +256,39 @@ test("clearSpinner writes the clear signal and records done, only from the worki
     fs.writeFileSync(path.join(dir, "s3.tty"), "/etc/passwd");
     assert.equal(clearSpinner("s3", env), false);
     assert.equal(clearSpinner("../x", env, tty), false);
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("the tab order is exported with Claude's status glyph stripped from each name", () => {
+  assert.equal(tabName("✳ completes-ecs"), "completes-ecs");
+  assert.equal(tabName("◐ Google Cloud billing, test projects"), "Google Cloud billing, test projects");
+  assert.equal(tabName("zsh"), "zsh");
+  const snap = orderSnapshot([
+    { tabId: "t1", name: "✳ orchestrator" },
+    { tabId: null, name: "zsh" },
+    { tabId: "t2", name: "◑ completes-ecs" },
+  ]);
+  assert.deepEqual(JSON.parse(snap), [
+    { tabId: "t1", name: "orchestrator" },
+    { tabId: null, name: "zsh" },
+    { tabId: "t2", name: "completes-ecs" },
+  ]);
+  // The same tabs give the same snapshot, so an unchanged list writes nothing.
+  assert.equal(snap, orderSnapshot([
+    { tabId: "t1", name: "◐ orchestrator" },
+    { tabId: null, name: "zsh" },
+    { tabId: "t2", name: "✳ completes-ecs" },
+  ]));
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "agent-tabs-order-"));
+  const env = { AGENT_TABS_HOME: home };
+  try {
+    writeOrder(snap, env);
+    const written = JSON.parse(fs.readFileSync(orderFile(env), "utf8"));
+    assert.deepEqual(written.tabs.map((t: { name: string }) => t.name), ["orchestrator", "zsh", "completes-ecs"]);
+    assert.ok(typeof written.updatedAt === "string");
+    assert.deepEqual(fs.readdirSync(home).sort(), ["order.json"]);
   } finally {
     fs.rmSync(home, { recursive: true, force: true });
   }

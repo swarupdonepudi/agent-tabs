@@ -5,7 +5,7 @@ import * as os from "os";
 import * as vscode from "vscode";
 import { agentExecutables, getAdapter, type AgentAdapter } from "./agents";
 import { colorFor, folderChoices, rememberRecent, resolveFolder, tildify, wantedFolder } from "./folders";
-import { deleteSession, readSession, SAFE_ID, tabForSession } from "./registry";
+import { deleteSession, orderSnapshot, readSession, SAFE_ID, tabForSession, writeOrder } from "./registry";
 import { CLIPBOARD_FILES_JXA, filePaste, isAgentCommandLine } from "./paste";
 import { planRestore } from "./restore";
 import { claudeTitleState, clearSpinner, IDLE_CLEAR_MS, recordedState, shouldClear } from "./status";
@@ -373,8 +373,16 @@ export function activate(context: vscode.ExtensionContext): void {
   // notice while a dialog is open. Claude's own title says when it is idle, so
   // clear a working spinner it has been idle under for a moment.
   const idleSince = new Map<vscode.Terminal, number>();
+  // The same tick exports the tabs' order and names, so a board outside VS Code can list the
+  // sessions exactly as the tabs list does; it writes only when something changed.
+  let lastOrder = "";
   const statusTimer = setInterval(() => {
     const now = Date.now();
+    const order = orderSnapshot(vscode.window.terminals.map((t) => ({ tabId: tabIdOf(t) ?? null, name: t.name })));
+    if (order !== lastOrder) {
+      writeOrder(order);
+      lastOrder = order;
+    }
     for (const t of vscode.window.terminals) {
       if (!agentRunning.has(t) || claudeTitleState(t.name) !== "idle") {
         idleSince.delete(t);

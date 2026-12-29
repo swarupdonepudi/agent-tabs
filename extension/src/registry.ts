@@ -63,3 +63,44 @@ export function deleteSession(tabId: string, env?: NodeJS.ProcessEnv): void {
     // already gone
   }
 }
+
+/** One VS Code terminal tab as the tabs list shows it: its Agent Tabs id, if any, and its name. */
+export interface TabEntry {
+  tabId: string | null;
+  name: string;
+}
+
+// Claude's own status glyphs at the start of its title ("✳ name", "◐ name"). They are state, which
+// the status files already carry; the rest of the title is the tab's name.
+const TITLE_GLYPHS = /^[\s✳◐◑⠀-⣿·]+/u;
+
+/** The tab's name without Claude's leading status glyph. */
+export function tabName(title: string): string {
+  return title.replace(TITLE_GLYPHS, "").trim();
+}
+
+/**
+ * The tabs in the order VS Code lists them, for anything outside VS Code that wants to show the
+ * same list (a sessions board): `order.json` beside `sessions/` and `status/`.
+ */
+export function orderFile(env: NodeJS.ProcessEnv = process.env): string {
+  return path.join(path.dirname(sessionsDir(env)), "order.json");
+}
+
+/** The file's contents for these tabs; the time is left out so an unchanged list writes nothing. */
+export function orderSnapshot(tabs: TabEntry[]): string {
+  return JSON.stringify(tabs.map((t) => ({ tabId: t.tabId, name: tabName(t.name) })));
+}
+
+/** Writes the order atomically (temp file, then rename), so a reader never sees half a file. */
+export function writeOrder(snapshot: string, env?: NodeJS.ProcessEnv): void {
+  const file = orderFile(env);
+  const tmp = `${file}.${process.pid}.tmp`;
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(tmp, `{"updatedAt":"${new Date().toISOString()}","tabs":${snapshot}}\n`);
+    fs.renameSync(tmp, file);
+  } catch {
+    // A full disk or a missing home is not worth failing the tab loop over.
+  }
+}

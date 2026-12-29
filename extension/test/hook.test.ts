@@ -194,3 +194,21 @@ test("status hook ignores unsafe session and agent ids", () => {
     done();
   }
 });
+
+test("the hook records when the person last wrote, and ignores another session's message", () => {
+  const { home, send, done } = fakeTab("sess-p");
+  const prompted = path.join(home, "status", "sess-p.prompted");
+  try {
+    send("UserPromptSubmit", { prompt: "<cross-session-message from=\"x\">hi</cross-session-message>" });
+    assert.equal(fs.existsSync(prompted), false);
+    send("UserPromptSubmit", { prompt: "<task-notification>done</task-notification>" });
+    assert.equal(fs.existsSync(prompted), false);
+    send("UserPromptSubmit", { prompt: "yes, go ahead" });
+    const at = Number(fs.readFileSync(prompted, "utf8").trim());
+    assert.ok(Math.abs(at - Date.now() / 1000) < 5, `recorded ${at}`);
+    send("SessionEnd");
+    assert.equal(fs.existsSync(prompted), false);
+  } finally {
+    done();
+  }
+});
